@@ -326,7 +326,7 @@ Used for:
 ### Clone Repository
 
 ```bash
-git clone https://github.com/yourusername/ComplianceQAPI.git
+git clone https://github.com/Faraz-Gill/ComplianceQAPI.git
 cd ComplianceQAPI
 ```
 
