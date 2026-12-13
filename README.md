@@ -1,3 +1,72 @@
 # Multimodel-LLMOPS-Project
 
-This project establishes an automated Video Compliance QA Pipeline orchestrated by LangGraph, designed to audit content against regulatory standards using a RAG architecture. We leverage Azure Video Indexer for multimodal ingestion (transcripts/OCR) and Azure AI Search to retrieve relevant compliance rules via Azure OpenAI Embeddings. The core reasoning engine, Azure OpenAI (GPT-4o), synthesizes this data to deterministically detect violations, while LangSmith provides granular tracing for LLM workflow optimization. Additionally, Azure Application Insights is integrated for production-grade telemetry, logging, and real-time performance monitoring. This end-to-end system transforms unstructured video into structured, actionable JSON compliance reports with deep full-stack observability.
+Azure Multimodal Compliance Injection Engine
+This project implements an automated Video Compliance QA Pipeline using LangGraph. It audits video content against regulatory standards by leveraging a RAG (Retrieval-Augmented Generation) architecture.
+
+🚀 Project Overview
+The system ingests unstructured video data, processes it through multimodal analysis, and detects regulatory violations using state-of-the-art LLMs. It is designed for production-grade observability and orchestration.
+
+🛠️ Key Technical Stack
+Orchestration: LangGraph for stateful, agentic workflows.
+LLM & Reasoning: Azure OpenAI (GPT-4o) for synthesis and compliance auditing.
+Knowledge Retrieval: Azure AI Search with Azure OpenAI Embeddings to retrieve compliance rules from PDF documentation.
+Multimodal Ingestion: Azure Video Indexer.
+Observability: LangSmith for granular workflow tracing and Azure Application Insights for real-time performance monitoring.
+API Layer: FastAPI for high-performance backend serving.
+🏗️ Architecture Components
+Data Ingestion: Storage of video files in Azure Storage Accounts.
+Indexing: Chunking and vectorizing PDF compliance documents to enable context-aware auditing.
+Agentic Workflow:
+Indexer Node: Extracts transcript and OCR text from the video.
+Auditor Node: Compares extracted data against retrieved compliance rules to flag violations.
+📋 Project Directory Structure
+api/: FastAPI server and telemetry configurations.
+graph/: Orchestration logic including nodes, state management, and workflow definitions.
+services/: Specialized services like the Video Indexer.
+data/: Compliance PDF rulebooks for RAG indexing.
+📖 How it Works
+Input: The user submits a video URL.
+Multimodal Analysis: The system extracts audio and visual text data.
+Deterministic Audit: LangGraph orchestrates the search for relevant rules and passes them to the LLM for violation detection.
+Reporting: The system returns a structured JSON report containing categories, severity levels, and descriptions of any identified issues.
+
+
+Project structure
+ComplianceQAPI/
+│
+├── .venv/
+│
+├── backend/
+│   │
+│   ├── data/
+│   │   ├── 1001a-influencer-guide-508_....pdf
+│   │   └── youtube-ad-specs.pdf
+│   │
+│   ├── scripts/
+│   │   └── index_documents.py
+│   │
+│   ├── src/
+│   │   │
+│   │   ├── api/
+│   │   │   ├── server.py
+│   │   │   └── telemetry.py
+│   │   │
+│   │   ├── graph/
+│   │   │   ├── nodes.py
+│   │   │   ├── state.py
+│   │   │   └── workflow.py
+│   │   │
+│   │   └── services/
+│   │       ├── __init__.py
+│   │       └── video_indexer.py
+│   │
+│   └── tests/
+│
+├── .env
+├── .gitignore
+├── .python-version
+├── libraries.txt
+├── main.py
+├── pyproject.toml
+├── README.md
+└── uv.lock
