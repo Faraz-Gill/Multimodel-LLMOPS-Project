@@ -403,16 +403,6 @@ http://localhost:8000/docs
 
 ---
 
-## 🎯 Future Enhancements
-
-- Human-in-the-Loop compliance review
-- Batch video auditing
-- Compliance scorecards and dashboards
-- Multi-language support
-- Persistent audit history
-- Real-time streaming compliance checks
-
----
 
 ## 📜 License
 
