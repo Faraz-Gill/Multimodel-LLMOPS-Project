@@ -15,11 +15,15 @@ from backend.src.services import VideoIndexerService, OCRService, AudioService
 logger = logging.getLogger("brand-guardian")
 logging.basicConfig(level=logging.INFO)
 
+USE_LOCAL_MOCK = os.getenv("USE_LOCAL_MOCK", "false").lower() == "true"
 
+
+# -----------------------------------------------------------
+# ROUTER
+# -----------------------------------------------------------
 def route_media_node(state: VideoAuditState) -> Dict[str, Any]:
     mt = state.get("media_type")
     if mt:
-        logger.info(f"[Router] explicit media_type={mt}")
         return {"media_type": mt}
 
     if state.get("video_url"):
@@ -38,14 +42,50 @@ def route_media_node(state: VideoAuditState) -> Dict[str, Any]:
     return {"media_type": "unknown", "errors": [f"Unsupported media: {path}"]}
 
 
+# -----------------------------------------------------------
+# INDEXER (video) — Azure VI in cloud, Whisper in local
+# -----------------------------------------------------------
 def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
     video_url = state.get("video_url")
     video_id = state.get("video_id") or f"vid_{uuid.uuid4().hex[:8]}"
     local_file = state.get("local_file_path")
-    logger.info(f"[Indexer] url={video_url} file={local_file}")
+    logger.info(f"[Indexer] local_mock={USE_LOCAL_MOCK} url={video_url} file={local_file}")
 
     dl_name = f"temp_audit_{video_id}.mp4"
+
     try:
+        # ---- LOCAL MOCK PATH: download + Whisper ----
+        if USE_LOCAL_MOCK:
+            if video_url:
+                if "youtube.com" not in video_url and "youtu.be" not in video_url:
+                    raise Exception("Only YouTube URLs supported.")
+                import yt_dlp
+                yt_opts = {"format": "best", "outtmpl": dl_name, "quiet": True}
+                with yt_dlp.YoutubeDL(yt_opts) as ydl:
+                    ydl.download([video_url])
+                local_path = dl_name
+            elif local_file:
+                local_path = local_file
+            else:
+                raise Exception("No video_url or local_file_path.")
+
+            svc = AudioService(model_size="base")
+            wav = svc.extract_audio_from_video(local_path)
+            try:
+                transcript = svc.transcribe_audio(wav)
+            finally:
+                if os.path.exists(wav):
+                    os.remove(wav)
+            if video_url and os.path.exists(dl_name):
+                os.remove(dl_name)
+
+            return {
+                "transcript": transcript,
+                "ocr_text": [],
+                "video_metadata": {"platform": "local_whisper", "source": video_id},
+            }
+
+        # ---- CLOUD PATH: Azure Video Indexer ----
         vi = VideoIndexerService()
         if video_url:
             if "youtube.com" not in video_url and "youtu.be" not in video_url:
@@ -62,11 +102,15 @@ def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
 
         raw = vi.wait_for_processing(azure_id)
         return vi.extract_data(raw)
+
     except Exception as e:
-        logger.error(f"Video Indexer failed: {e}")
+        logger.error(f"Indexer failed: {e}")
         return {"errors": [str(e)], "final_status": "FAIL", "transcript": "", "ocr_text": []}
 
 
+# -----------------------------------------------------------
+# OCR
+# -----------------------------------------------------------
 def ocr_node(state: VideoAuditState) -> Dict[str, Any]:
     path = state.get("local_file_path")
     mt = state.get("media_type")
@@ -84,6 +128,9 @@ def ocr_node(state: VideoAuditState) -> Dict[str, Any]:
         return {"errors": [str(e)], "final_status": "FAIL", "ocr_text": [], "transcript": ""}
 
 
+# -----------------------------------------------------------
+# AUDIO
+# -----------------------------------------------------------
 def audio_node(state: VideoAuditState) -> Dict[str, Any]:
     path = state.get("local_file_path")
     mt = state.get("media_type")
@@ -109,14 +156,60 @@ def audio_node(state: VideoAuditState) -> Dict[str, Any]:
         return {"errors": [str(e)], "final_status": "FAIL", "transcript": "", "ocr_text": []}
 
 
+# -----------------------------------------------------------
+# LOCAL AUDITOR — simple keyword rules (no Azure)
+# -----------------------------------------------------------
+def _local_audit(transcript: str, ocr_text: list) -> Dict[str, Any]:
+    combined = f"{transcript} {' '.join(ocr_text)}".lower()
+
+    # Naive rule set — edit freely to match your compliance guide
+    rules = {
+        "guaranteed": ("Misleading Claims", "CRITICAL", "Absolute guarantee language detected."),
+        "100%": ("Misleading Claims", "CRITICAL", "Absolute percentage claim detected."),
+        "miracle": ("Misleading Claims", "WARNING", "Miracle-cure wording detected."),
+        "free money": ("Financial Misleading", "CRITICAL", "Fraud-adjacent phrasing detected."),
+        "cure": ("Health Misleading", "CRITICAL", "'Cure' claim detected (needs substantiation)."),
+        "fake": ("Content Integrity", "WARNING", "Suspicious phrasing detected."),
+    }
+
+    issues = []
+    for kw, (cat, sev, desc) in rules.items():
+        if kw in combined:
+            issues.append({
+                "category": cat,
+                "severity": sev,
+                "description": f"{desc} (matched: '{kw}')",
+                "timestamp": None,
+            })
+
+    status = "FAIL" if issues else "PASS"
+    report = (
+        f"Local mock audit scanned {len(combined)} chars. "
+        f"Violations: {len(issues)}."
+    )
+    return {
+        "compliance_results": issues,
+        "final_status": status,
+        "final_report": report,
+    }
+
+
+# -----------------------------------------------------------
+# AUDITOR — routes to local mock or Azure RAG
+# -----------------------------------------------------------
 def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
-    logger.info("[Auditor] querying KB + LLM")
+    logger.info(f"[Auditor] local_mock={USE_LOCAL_MOCK}")
     transcript = state.get("transcript") or ""
     ocr_text = state.get("ocr_text") or []
 
     if not transcript and not ocr_text:
         return {"final_status": "FAIL", "final_report": "No content to audit."}
 
+    # ---- LOCAL MOCK ----
+    if USE_LOCAL_MOCK:
+        return _local_audit(transcript, ocr_text)
+
+    # ---- CLOUD (Azure OpenAI + Azure Search) ----
     llm = AzureChatOpenAI(
         azure_deployment=os.environ.get("AZURE_OPENAI_DEPLOYMENT"),
         openai_api_version=os.environ.get("AZURE_OPENAI_API_VERSION"),
@@ -148,7 +241,6 @@ def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
     Return STRICT JSON only:
     {{"compliance_results":[{{"category":"...","severity":"CRITICAL|WARNING","description":"..."}}],
       "status":"PASS|FAIL","final_report":"..."}}
-    If no violations: status=PASS, compliance_results=[].
     """
 
     user_message = f"""

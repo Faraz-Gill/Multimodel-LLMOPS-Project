@@ -16,9 +16,12 @@ services:
       - ./uploads:/app/uploads
       - ./jobs:/app/jobs
       - ./backend/data:/app/backend/data:ro
+      - hf_cache:/root/.cache/huggingface
     ports:
       - "8000:8000"
     restart: unless-stopped
+volumes:
+  hf_cache:
 
 # Add the UI service here in Step 3 (commented out for now)
 #  ui:

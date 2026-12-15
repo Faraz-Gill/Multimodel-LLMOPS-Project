@@ -35,5 +35,9 @@ class Settings(BaseSettings):
     azure_client_id: str | None = None
     azure_client_secret: str | None = None
 
+    # ---- local vs cloud ----
+    use_local_mock: bool = False
+    storage_backend: str = "local"
+
 
 settings = Settings()
