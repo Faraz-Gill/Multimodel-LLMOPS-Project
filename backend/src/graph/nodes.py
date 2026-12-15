@@ -2,179 +2,177 @@ import json
 import os
 import logging
 import re
-from typing import Any, Dict, List
+import uuid
+from typing import Any, Dict
 
 from langchain_openai import AzureChatOpenAI, AzureOpenAIEmbeddings
 from langchain_community.vectorstores import AzureSearch
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.messages import SystemMessage, HumanMessage
 
-# import state schema
-from backend.src.graph.state import VideoAuditState, ComplianceIssue
+from backend.src.graph.state import VideoAuditState
+from backend.src.services import VideoIndexerService, OCRService, AudioService
 
-# import service
-from backend.src.services import VideoIndexerService
-#configure the logger
 logger = logging.getLogger("brand-guardian")
 logging.basicConfig(level=logging.INFO)
 
-# NODE 1: Indexer
-def index_video_node(state: VideoAuditState) -> DICT[str, Any]:
-    """"
-    Downloads the youtube video from the url
-    Uploads to the Azure Video Indexer
-    extracts the insights
-    """
+
+def route_media_node(state: VideoAuditState) -> Dict[str, Any]:
+    mt = state.get("media_type")
+    if mt:
+        logger.info(f"[Router] explicit media_type={mt}")
+        return {"media_type": mt}
+
+    if state.get("video_url"):
+        return {"media_type": "video"}
+
+    path = state.get("local_file_path", "")
+    ext = os.path.splitext(path)[1].lower()
+    if ext in {".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp"}:
+        return {"media_type": "image"}
+    if ext == ".pdf":
+        return {"media_type": "pdf"}
+    if ext in {".mp3", ".wav", ".m4a", ".flac", ".ogg"}:
+        return {"media_type": "audio"}
+    if ext in {".mp4", ".mov", ".mkv", ".webm"}:
+        return {"media_type": "video"}
+    return {"media_type": "unknown", "errors": [f"Unsupported media: {path}"]}
+
+
+def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
     video_url = state.get("video_url")
-    video_id_input = state.get("video_id")
+    video_id = state.get("video_id") or f"vid_{uuid.uuid4().hex[:8]}"
+    local_file = state.get("local_file_path")
+    logger.info(f"[Indexer] url={video_url} file={local_file}")
 
-    logger.info(f"----[NODE:Indexer] Processing video: {video_url}")
-
-    local_filename = "temp_audit_video.mp4"
-
+    dl_name = f"temp_audit_{video_id}.mp4"
     try:
-        vi_service = VideoIndexerService()
-
-        # 1. Download
-        if youtube.com in video_url or youtu.be in video_url:
-            local_path = vi_service.download_youtube_video(video_url, output_path=local_filename)
+        vi = VideoIndexerService()
+        if video_url:
+            if "youtube.com" not in video_url and "youtu.be" not in video_url:
+                raise Exception("Only YouTube URLs supported for remote video.")
+            local_path = vi.download_youtube_video(video_url, output_path=dl_name)
+        elif local_file:
+            local_path = local_file
         else:
-            raise Exception("Please Provide a valid youtube url for this test.")
+            raise Exception("No video_url or local_file_path.")
 
-        # 2. UPLOAD
-        azure_video_id = vi_service.upload_video(local_path, video_name=video_id_input)
-        logger.info(f"Upload Success. Azure ID: {azure_video_id}")
-
-        # 3. CLEANUP
-        if os.path.exists(local_path):
+        azure_id = vi.upload_video(local_path, video_name=video_id)
+        if video_url and os.path.exists(local_path):
             os.remove(local_path)
 
-        # 4. WAIT
-        raw_insights = vi_service.wait_for_processing(azure_video_id)
-
-        # 5. EXTRACT
-        clean_data = vi_service.extract_data(raw_insights)
-
-        logger.info("----[NODE:Indexer] Extraction Complete ----")
-        return clean_data
-
+        raw = vi.wait_for_processing(azure_id)
+        return vi.extract_data(raw)
     except Exception as e:
-        logger.error(f"Video Indexer Failed: {e}")
-        return {"error": [str(e)],
-                "final_status": "FAIL",
-                "transcript": "",
-                "ocr_text": []
-                }
+        logger.error(f"Video Indexer failed: {e}")
+        return {"errors": [str(e)], "final_status": "FAIL", "transcript": "", "ocr_text": []}
 
-# ---- NODE 2: THE COMPLIANCE AUDITOR ----
-def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
-    """
-    Performs Retrievel-Augmented Generation (RAG) to audit the content.
-    """
 
-    logger.info("----[NODE: Auditor] querying Knowledge Base & LLM ----")
-
-    transcript = state.get("transcript", "")
-
-    if not transcript:
-        logger.warning("No transcript available. Skipping Audit.")
+def ocr_node(state: VideoAuditState) -> Dict[str, Any]:
+    path = state.get("local_file_path")
+    mt = state.get("media_type")
+    logger.info(f"[OCR] type={mt} path={path}")
+    try:
+        svc = OCRService()
+        text = svc.extract_text_from_image(path) if mt == "image" else svc.extract_text_from_pdf(path)
         return {
-            "final_status": "FAIL",
-            "final_reprot": "Audit skipped because video processing failed (No Transcript)."
+            "ocr_text": [text] if text else [],
+            "transcript": "",
+            "video_metadata": {"platform": mt, "source": os.path.basename(path or "")},
         }
+    except Exception as e:
+        logger.error(f"OCR failed: {e}")
+        return {"errors": [str(e)], "final_status": "FAIL", "ocr_text": [], "transcript": ""}
 
-    # Initialize Clients
+
+def audio_node(state: VideoAuditState) -> Dict[str, Any]:
+    path = state.get("local_file_path")
+    mt = state.get("media_type")
+    logger.info(f"[Audio] type={mt} path={path}")
+    try:
+        svc = AudioService(model_size="base")
+        if mt == "video":
+            wav = svc.extract_audio_from_video(path)
+            try:
+                transcript = svc.transcribe_audio(wav)
+            finally:
+                if os.path.exists(wav):
+                    os.remove(wav)
+        else:
+            transcript = svc.transcribe_audio(path)
+        return {
+            "transcript": transcript,
+            "ocr_text": [],
+            "video_metadata": {"platform": mt, "source": os.path.basename(path or "")},
+        }
+    except Exception as e:
+        logger.error(f"Audio failed: {e}")
+        return {"errors": [str(e)], "final_status": "FAIL", "transcript": "", "ocr_text": []}
+
+
+def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
+    logger.info("[Auditor] querying KB + LLM")
+    transcript = state.get("transcript") or ""
+    ocr_text = state.get("ocr_text") or []
+
+    if not transcript and not ocr_text:
+        return {"final_status": "FAIL", "final_report": "No content to audit."}
+
     llm = AzureChatOpenAI(
         azure_deployment=os.environ.get("AZURE_OPENAI_DEPLOYMENT"),
         openai_api_version=os.environ.get("AZURE_OPENAI_API_VERSION"),
-        temperature=0.0
+        temperature=0.0,
     )
 
     embeddings = AzureOpenAIEmbeddings(
-        azure_deployment="text-embedding-3-small",
-        azure_api_version=os.getenv("AZURE_OPENAI_API_VERSION"),                                  
+        azure_deployment=os.getenv("AZURE_OPENAI_EMBEDDING_DEPLOYEMENT", "text-embedding-3-small"),
+        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
+        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
+        openai_api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
     )
 
-    Vector_store = AzureSearch(
-        azure_search_endpoint=os.getenv("AZURE_SEARCH_ENDPINT"),
-        azure_search_key=os.getenv("Azure_SEARCH_API_KEY"),
-        index_name=os.getenv("AZURE_SEARCH_INDEX_NAME")
-        embedding_function=embeddings.embed_query
+    vector_store = AzureSearch(
+        azure_search_endpoint=os.getenv("AZURE_SEARCH_ENDPOINT"),
+        azure_search_key=os.getenv("AZURE_SEARCH_API_KEY"),
+        index_name=os.getenv("AZURE_SEARCH_INDEX_NAME"),
+        embedding_function=embeddings.embed_query,
     )
 
-    # RAG Retrieval
-    ocr_text = state.get("ocr_text", [])
-    query_text = f"{transcript} {" ".join(ocr_text)}"
-    docs = Vector_store.similarity_search(query_text, k=3)
+    query_text = f"{transcript} {' '.join(ocr_text)}".strip()
+    docs = vector_store.similarity_search(query_text, k=3)
+    rules = "\n\n".join(d.page_content for d in docs)
 
-    retrieved_rules = "\n\n".join([doc.page_content for doc in docs])
-
-    # --- UPDATED PROMPT WITH STRICT SCHEMA
     system_prompt = f"""
-    you are a senior Brand Compliace Auditor.
-
+    You are a senior Brand Compliance Auditor.
     OFFICIAL REGULATORY RULES:
-    {retrieved_rules}
-
-    INSTRUCTIONS:
-    1. Analyze the Transcript and OCR text below.
-    2. Identify any violations of the regulatory rules.
-    3. Return strictly JSON in the following format:
-
-    {{
-        "compliance_results": [
-            {{
-                "category": "Claim Validation",
-                "severity": "CRITICAL",
-                "description": "Explanation of the violation..."
-            }}
-        ],
-        "status": "FAIL",
-        "final_report": "Summary of findings..."
-    }}
-    
-    if no violations are found, set "status" to "PASS" and "compliance_results" to [].
+    {rules}
+    Return STRICT JSON only:
+    {{"compliance_results":[{{"category":"...","severity":"CRITICAL|WARNING","description":"..."}}],
+      "status":"PASS|FAIL","final_report":"..."}}
+    If no violations: status=PASS, compliance_results=[].
     """
 
     user_message = f"""
-    VIDEO METADATA: {state.get("video_metadata", {})}
+    METADATA: {state.get("video_metadata", {})}
     TRANSCRIPT: {transcript}
-    ON-SCREEN TEXT (OCR): {ocr_text}
+    OCR: {ocr_text}
     """
 
+    response = None
     try:
-        response = llm.invoke([
-            SystemMessage(content=system_prompt),
-            HumanMessage(content=user_message)
-        ])
-
-        # ---- FIX: Clean Markdown if present (```json ... ```) ----
+        response = llm.invoke([SystemMessage(content=system_prompt), HumanMessage(content=user_message)])
         content = response.content
         if "```" in content:
-            content = re.search(r"```(?:json)?(.*?)```", content, re.DOTALL).group(1)
-
-        audit_data = json.loads(content.strip())
-
+            m = re.search(r"```(?:json)?(.*?)```", content, re.DOTALL)
+            if m:
+                content = m.group(1)
+        data = json.loads(content.strip())
         return {
-            "compliance_results": audit_data.get("compliance_results", []),
-            "final_status": audit_data.get("status", "FAIL"),
-            "final_report": audit_data.get("final_report", "No reprot generated.")
+            "compliance_results": data.get("compliance_results", []),
+            "final_status": data.get("status", "FAIL"),
+            "final_report": data.get("final_report", "No report."),
         }
-
     except Exception as e:
-        logger.error(f"System Error in Auditor Node: {str(e)}")
-        # Log the raw response to see what went wrong
-        logger.error(f"Raw LLM Response: {response.content if 'response' in locals() else 'None'}")
-        return {
-            "errors": [str(e)],
-            "final_status": "FAIL"
-        }
-
-
-
-
-
-
-
-
-                               
+        logger.error(f"Auditor failed: {e}")
+        if response is not None:
+            logger.error(f"Raw LLM: {response.content}")
+        return {"errors": [str(e)], "final_status": "FAIL"}
