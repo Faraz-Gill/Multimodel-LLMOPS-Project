@@ -80,7 +80,7 @@ class ComplianceIssue(BaseModel):
     """
     category: str       # Example: "Misleading Claims"
     severity: str       # Example: "CRITICAL"
-    descripttion: str   # Example: "Absolute guarantee detected at 00:32"
+    description: str   # Example: "Absolute guarantee detected at 00:32"
 
 # --- RESPONSE MODEL ---
 class AuditResponse(BaseModel):
@@ -177,13 +177,9 @@ async def audit_video(request: AuditRequest):
         return AuditResponse(
             session_id=session_id,
             video_id=final_state.get("video_id"),
-            # .get() safely retrives value (None if missing)
-
-            status=final_state.get("final_status", "UNKNOWN")
-            # Default to "UNKNOWN" if key doesn't exist
-
+            status=final_state.get("final_status", "UNKNOWN"),
             final_report=final_state.get("final_report", "No Report generated."),
-            # Returns empty list [] if no violations
+            compliance_results=final_state.get("compliance_results", []),
         )
         # FastAPI automatically converts this Pydantic object to JSON
     except Exception as e:
