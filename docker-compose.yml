@@ -1,0 +1,28 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: compliance-api:local
+    container_name: compliance-api
+    env_file:
+      - .env
+    environment:
+      # Override storage paths so they point to mounted volumes
+      STORAGE_BACKEND: local
+      UPLOAD_DIR: /app/uploads
+      JOBS_FILE: /app/jobs/jobs.json
+    volumes:
+      - ./uploads:/app/uploads
+      - ./jobs:/app/jobs
+      - ./backend/data:/app/backend/data:ro
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+# Add the UI service here in Step 3 (commented out for now)
+#  ui:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile.ui
+#    ...
