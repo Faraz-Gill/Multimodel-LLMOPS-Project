@@ -4,9 +4,21 @@
 
 Brand Guardian AI is a production-oriented multimodal compliance auditing platform that automatically reviews videos, audio, images, and PDF documents against regulatory and brand governance policies.
 
+LLMOps-grade multimodal compliance auditing platform that combines OCR, speech-to-text, Retrieval-Augmented Generation (RAG), and LLM reasoning to analyze videos, audio, images, screenshots, scanned PDFs, and regulatory documents.
+
 The platform ingests content from YouTube URLs (https://youtu.be/dT7S75eYhcQ) or uploaded files, extracts spoken and visual information using Whisper, FFmpeg, and Tesseract OCR, retrieves relevant compliance rules through a Retrieval-Augmented Generation (RAG) pipeline powered by ChromaDB, and generates structured PASS/FAIL compliance verdicts using Groq-hosted LLMs or Azure OpenAI.
 
 Designed with an LLMOps-first architecture, the system supports:
+
+## ✨ Core Features
+
+- 🖼️ Advanced OCR pipeline using Tesseract OCR + Poppler
+- 📄 Scanned PDF compliance auditing
+- 🔍 Screenshot and image text extraction
+- 🎙️ Speech-to-text transcription using Faster-Whisper
+- 🧠 RAG-powered compliance reasoning
+- ⚖️ Evidence-backed PASS/FAIL audit reports
+- 🚀 AWS ECS production deployment
 
 - 🎥 YouTube video compliance analysis
 - 🎙️ Audio transcription and auditing
@@ -44,6 +56,57 @@ Designed with an LLMOps-first architecture, the system supports:
 - [Roadmap](#-roadmap)
 - [License](#-license)
 
+---
+
+---
+## 🔍 OCR Pipeline
+
+One of the core capabilities of Brand Guardian AI is its OCR-powered document understanding pipeline.
+
+The platform can process:
+
+- Screenshots
+- Marketing creatives
+- Advertisement images
+- Scanned PDFs
+- Regulatory documents
+- Compliance manuals
+
+### OCR Workflow
+
+```text
+Image / PDF
+      │
+      ▼
+ pdf2image (if PDF)
+      │
+      ▼
+  Tesseract OCR
+      │
+      ▼
+ Extracted Text
+      │
+      ▼
+  LangGraph State
+      │
+      ▼
+ ChromaDB Retrieval
+      │
+      ▼
+ Compliance Audit
+
+ ---
+ 
+```
+### Computer Vision & OCR
+
+- Tesseract OCR
+- Document digitization
+- Image text extraction
+- Scanned PDF processing
+- OCR fallback pipelines
+- PDF-to-image conversion
+ ---
 ---
 
 ---
