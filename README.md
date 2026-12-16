@@ -1,423 +1,389 @@
-# Azure Multimodal Compliance Injection Engine
+# 🛡️ Brand Guardian AI
 
-An automated **Video Compliance QA Pipeline** built with **LangGraph**, **Azure OpenAI**, and **Azure AI Search**. The system audits video content against regulatory standards using a Retrieval-Augmented Generation (RAG) architecture and multimodal video analysis.
+### LLMOps-Grade Multimodal Compliance Audit Pipeline
 
----
+Brand Guardian AI is a production-oriented multimodal compliance auditing platform that automatically reviews videos, audio, images, and PDF documents against regulatory and brand governance policies.
 
-## 🚀 Project Overview
+The platform ingests content from YouTube URLs (https://youtu.be/dT7S75eYhcQ) or uploaded files, extracts spoken and visual information using Whisper, FFmpeg, and Tesseract OCR, retrieves relevant compliance rules through a Retrieval-Augmented Generation (RAG) pipeline powered by ChromaDB, and generates structured PASS/FAIL compliance verdicts using Groq-hosted LLMs or Azure OpenAI.
 
-The Azure Multimodal Compliance Injection Engine is designed to automate compliance verification for video content. It combines multimodal data extraction, vector-based retrieval, and LLM-powered reasoning to identify violations against regulatory guidelines.
+Designed with an LLMOps-first architecture, the system supports:
 
-The pipeline ingests video content, extracts transcripts and visual text, retrieves relevant compliance rules from indexed regulatory documents, and generates structured audit reports highlighting potential violations.
-
-### Key Capabilities
-
-- Automated video compliance auditing
-- Multimodal analysis using transcript and OCR extraction
-- Retrieval-Augmented Generation (RAG)
-- Agentic workflow orchestration with LangGraph
-- Production-grade observability and tracing
-- Structured compliance reporting
-
----
-
-## 🛠️ Technology Stack
-
-### Orchestration
-- LangGraph
-
-### LLM & Compliance Reasoning
-- Azure OpenAI GPT-4o
-
-### Knowledge Retrieval
-- Azure AI Search
-- Azure OpenAI Embeddings
-
-### Multimodal Ingestion
-- Azure Video Indexer
-
-### Observability
-- LangSmith
-- Azure Application Insights
-
-### Backend API
-- FastAPI
+- 🎥 YouTube video compliance analysis
+- 🎙️ Audio transcription and auditing
+- 🖼️ OCR-based image compliance review
+- 📄 Scanned and digital PDF auditing
+- 🔍 Local RAG with ChromaDB
+- 🤖 Groq Llama 3.3 70B reasoning
+- ☁️ Azure AI integration (optional)
+- 🐳 Dockerized local development
+- 🚀 AWS ECS Fargate deployment
+- 🔄 GitHub Actions CI/CD with OIDC
+- 📊 Observability via OpenTelemetry and Logfire
 
 ---
 
-## 🏗️ Architecture
+## 📋 Table of Contents
 
-```text
-                    ┌──────────────────────┐
-                    │ Regulatory PDFs      │
-                    └──────────┬───────────┘
-                               │
-                               ▼
-                    ┌──────────────────────┐
-                    │ Document Indexing    │
-                    │ Chunk + Embeddings   │
-                    └──────────┬───────────┘
-                               │
-                               ▼
-                    ┌──────────────────────┐
-                    │ Azure AI Search      │
-                    │ Vector Database      │
-                    └──────────┬───────────┘
-                               │
-                               ▼
-┌──────────────────────────────────────────────────────┐
-│                  LangGraph Workflow                  │
-│                                                      │
-│  Indexer Node                                        │
-│  • Transcript Extraction                             │
-│  • OCR Extraction                                    │
-│                                                      │
-│                   ▼                                  │
-│                                                      │
-│  Auditor Node                                        │
-│  • Retrieve Relevant Rules                           │
-│  • Analyze Compliance Issues                         │
-│  • Generate Structured Report                        │
-└──────────────────────────────────────────────────────┘
-                               │
-                               ▼
-                    ┌──────────────────────┐
-                    │ Structured JSON      │
-                    │ Compliance Report    │
-                    └──────────────────────┘
-```
+- [Why This Project Exists](#-why-this-project-exists)
+- [Key Capabilities](#-key-capabilities)
+- [Architecture](#-architecture)
+- [Tech Stack](#-tech-stack)
+- [Repository Structure](#-repository-structure)
+- [End-to-End Workflow](#-end-to-end-workflow)
+- [Quick Start](#-quick-start)
+- [Local Setup](#-local-setup)
+- [Docker Compose Setup](#-docker-compose-setup)
+- [API Reference](#-api-reference)
+- [Streamlit UI](#-streamlit-ui)
+- [Local RAG Pipeline](#-local-rag-pipeline)
+- [Cloud Architecture](#-cloud-architecture)
+- [CI/CD Pipeline](#-cicd-pipeline)
+- [Observability](#-observability)
+- [Engineering Decisions](#-engineering-decisions)
+- [Troubleshooting](#-troubleshooting)
+- [Roadmap](#-roadmap)
+- [License](#-license)
 
 ---
 
-## 📋 Project Structure
+---
+## 💹 Repository Structure
 
-```text
-ComplianceQAPI/
-│
-├── .venv/
-│
+ComplianceQAPipeline/
+├── .github/
+│   └── workflows/
+│       ├── deploy.yml                  # main → Terraform + ECR + ECS redeploy
+│       └── validate.yml                # PR: terraform fmt/validate + ruff
 ├── backend/
-│   │
-│   ├── data/
-│   │   ├── 1001a-influencer-guide-508_....pdf
-│   │   └── youtube-ad-specs.pdf
-│   │
+│   ├── data/                           # rule PDFs (source for local index)
 │   ├── scripts/
-│   │   └── index_documents.py
-│   │
-│   ├── src/
-│   │   │
-│   │   ├── api/
-│   │   │   ├── server.py
-│   │   │   └── telemetry.py
-│   │   │
-│   │   ├── graph/
-│   │   │   ├── nodes.py
-│   │   │   ├── state.py
-│   │   │   └── workflow.py
-│   │   │
-│   │   └── services/
-│   │       ├── __init__.py
-│   │       └── video_indexer.py
-│   │
-│   └── tests/
-│
-├── .env
-├── .gitignore
-├── .python-version
-├── libraries.txt
-├── main.py
+│   │   ├── build_local_index.py        # PDFs → ChromaDB (MiniLM embeddings)
+│   │   └── index_documents.py          # (cloud) PDFs → Azure Search
+│   └── src/
+│       ├── api/
+│       │   ├── server.py               # FastAPI endpoints
+│       │   ├── jobs.py                 # JSON-backed job store
+│       │   └── telemetry.py            # Azure Monitor OTEL
+│       ├── config/
+│       │   └── settings.py             # pydantic-settings env schema
+│       ├── graph/
+│       │   ├── state.py                # VideoAuditState TypedDict
+│       │   ├── nodes.py                # router / indexer / ocr / audio / auditor
+│       │   └── workflow.py             # StateGraph with conditional edges
+│       └── services/
+│           ├── __init__.py
+│           ├── video_indexer.py        # Azure Video Indexer client
+│           ├── ocr_service.py          # Tesseract wrapper
+│           └── audio_service.py        # FFmpeg + faster-whisper
+├── ui/
+│   ├── app.py                          # Streamlit app (tabs: URL / File / History)
+│   ├── api_client.py                   # HTTP client for FastAPI
+│   └── .streamlit/
+│       └── config.toml                 # theme + upload size + minimal toolbar
+├── infra/
+│   ├── bootstrap/
+│   │   ├── main.tf                     # S3 state bucket + DynamoDB lock
+│   │   └── oidc.tf                     # GitHub OIDC provider + Actions role
+│   ├── terraform/
+│   │   ├── main.tf                     # provider + S3 backend
+│   │   ├── variables.tf
+│   │   ├── outputs.tf
+│   │   ├── vpc.tf                      # VPC, subnets, IGW, route tables
+│   │   ├── ecr.tf                      # two ECR repos
+│   │   ├── s3.tf                       # uploads bucket
+│   │   ├── iam.tf                      # ECS execution + task roles
+│   │   ├── secrets.tf                  # Secrets Manager (app env)
+│   │   ├── ecs.tf                      # cluster + API/UI task defs + services
+│   │   └── alb.tf                      # ALB + target groups + listener rules
+│   └── scripts/
+│       ├── build_and_push.sh
+│       └── deploy.sh
+├── tests/
+├── Dockerfile.api
+├── Dockerfile.ui
+├── docker-compose.yml
+├── docker-compose.override.yml         # dev live mounts
 ├── pyproject.toml
-├── README.md
-└── uv.lock
-```
-
+├── uv.lock
+├── .env.example
+├── .dockerignore
+├── .gitignore
+└── README.md
 ---
 
-## 📂 Module Description
+## 🎯 Why This Project Exists
 
-### api/
+Compliance teams manually review marketing assets, influencer content, advertisements, videos, PDFs, and social media campaigns against brand and regulatory requirements.
 
-Contains the FastAPI backend and telemetry integration.
+Manual reviews are:
 
-| File | Description |
-|--------|------------|
-| server.py | FastAPI application and API endpoints |
-| telemetry.py | Azure Application Insights integration |
+- Slow
+- Expensive
+- Difficult to scale
+- Inconsistent between reviewers
 
----
+Brand Guardian AI automates this process using an AI-powered multimodal compliance pipeline.
 
-### graph/
+### ✅ Multimodal Content Processing
 
-Contains the LangGraph-based agent workflow.
+A single workflow supports:
 
-| File | Description |
-|--------|------------|
-| nodes.py | Indexer and Auditor agent nodes |
-| state.py | Graph state schema |
-| workflow.py | Workflow orchestration |
+- YouTube videos
+- MP4 videos
+- Audio files
+- PDF documents
+- Scanned PDFs
+- Images
+- Screenshots
 
----
+### ✅ Rule-Grounded Auditing
 
-### services/
+Rather than relying solely on LLM reasoning, every compliance verdict is grounded using retrieved regulatory content from:
 
-Contains specialized processing services.
+- Internal policies
+- Compliance documentation
+- Regulatory PDFs
+- Brand governance manuals
 
-| File | Description |
-|--------|------------|
-| video_indexer.py | Video transcript and OCR processing |
+using:
 
----
+- ChromaDB
+- Local embeddings
+- Retrieval-Augmented Generation (RAG)
 
-### data/
+### ✅ Structured Compliance Reports
 
-Stores compliance and regulatory documents used for retrieval.
-
-Examples:
-
-- FTC Influencer Guidelines
-- YouTube Advertising Policies
-- Industry-specific compliance documents
-
----
-
-### scripts/
-
-Utility scripts used for indexing documents.
-
-| File | Description |
-|--------|------------|
-| index_documents.py | Chunks and indexes PDF documents into Azure AI Search |
-
----
-
-## 🔄 How the System Works
-
-### Step 1: Submit Video
-
-The user provides a video URL for compliance auditing.
+The system returns machine-readable compliance findings:
 
 ```json
 {
-  "video_url": "https://example.com/video.mp4"
-}
-```
-
----
-
-### Step 2: Multimodal Analysis
-
-Azure Video Indexer extracts:
-
-- Audio transcripts
-- OCR text from frames
-- Scene metadata
-
----
-
-### Step 3: Compliance Rule Retrieval
-
-The system:
-
-1. Searches Azure AI Search
-2. Retrieves the most relevant compliance rules
-3. Provides context to the LLM
-
----
-
-### Step 4: Compliance Audit
-
-The LangGraph Auditor Node:
-
-- Reviews video content
-- Compares extracted content against retrieved regulations
-- Detects violations
-- Assigns severity levels
-
----
-
-### Step 5: Generate Report
-
-Example response:
-
-```json
-{
-  "status": "completed",
+  "status": "FAIL",
   "violations": [
     {
-      "category": "Advertising Disclosure",
-      "severity": "High",
-      "description": "Sponsored content disclosed improperly."
-    },
-    {
-      "category": "User Claims",
-      "severity": "Medium",
-      "description": "Potential misleading product claims detected."
+      "category": "Disclosure",
+      "severity": "CRITICAL",
+      "description": "Missing sponsorship disclosure."
     }
   ]
 }
 ```
 
+### ✅ Local-First Development
+
+Runs without Azure dependencies during development:
+
+- Whisper
+- ChromaDB
+- Tesseract
+- Groq
+
+### ✅ Production Deployment
+
+Deploys to AWS using:
+
+- ECS Fargate
+- ECR
+- S3
+- Secrets Manager
+- Application Load Balancer
+- Terraform
+- GitHub Actions OIDC
+
 ---
 
-## 📊 Workflow Components
+## 🚀 Key Capabilities
 
-### Indexer Node
+| Capability | Implementation |
+|-----------|---------------|
+| YouTube Download | yt-dlp + Deno runtime |
+| Audio Transcription | Faster-Whisper |
+| OCR Processing | Tesseract OCR |
+| PDF Extraction | pdf2image + Poppler |
+| RAG Retrieval | ChromaDB |
+| Embeddings | all-MiniLM-L6-v2 |
+| LLM Reasoning | Groq Llama 3.3 70B |
+| Cloud LLM | Azure OpenAI GPT-4o |
+| Workflow Engine | LangGraph |
+| Backend API | FastAPI |
+| Frontend | Streamlit |
+| Cloud Storage | Amazon S3 |
+| Containerization | Docker |
+| Infrastructure | Terraform |
+| CI/CD | GitHub Actions |
+| Monitoring | OpenTelemetry + Logfire |
 
-Responsible for:
+---
 
-- Video transcription
-- OCR extraction
-- Metadata aggregation
+## 🏗️ Architecture
 
-Output:
+### Local Development
 
 ```text
-Transcript
-+ OCR Text
-+ Metadata
+┌──────────────────┐
+│   Streamlit UI   │
+└────────┬─────────┘
+         │
+         ▼
+┌──────────────────┐
+│ FastAPI Backend  │
+└────────┬─────────┘
+         │
+         ▼
+┌──────────────────┐
+│ LangGraph Flow   │
+└────────┬─────────┘
+         │
+         ▼
+ ┌─────────────────┐
+ │ Router          │
+ └───────┬─────────┘
+         │
+ ┌───────┼─────────┐
+ │       │         │
+ ▼       ▼         ▼
+OCR    Audio    Video
+ │       │         │
+ └───────┴─────────┘
+         │
+         ▼
+   Compliance Audit
+         │
+         ▼
+ ChromaDB + Groq LLM
+         │
+         ▼
+ PASS / FAIL Report
 ```
 
 ---
 
-### Auditor Node
-
-Responsible for:
-
-- Compliance rule retrieval
-- Regulatory comparison
-- Violation detection
-- Report generation
-
-Output:
+### AWS Production
 
 ```text
-Compliance Findings
-+ Severity Levels
-+ Remediation Notes
+GitHub Actions
+      │
+      ▼
+Terraform + OIDC
+      │
+      ▼
+Application Load Balancer
+      │
+ ┌────┴─────┐
+ │          │
+ ▼          ▼
+API       UI
+(ECS)    (ECS)
+ │
+ ▼
+S3 + Secrets Manager
+ │
+ ▼
+CloudWatch
 ```
 
 ---
 
-## 🔍 Observability
-
-### LangSmith
-
-Used for:
-
-- Workflow tracing
-- Prompt inspection
-- Agent debugging
-- Execution monitoring
-
-### Azure Application Insights
-
-Used for:
-
-- Request monitoring
-- API performance metrics
-- Error tracking
-- System diagnostics
-
----
-
-## ⚙️ Installation
+## ⚡ Quick Start
 
 ### Clone Repository
 
 ```bash
-git clone https://github.com/Faraz-Gill/ComplianceQAPI.git
-cd ComplianceQAPI
-```
+git clone https://github.com/Faraz-Gill/Multimodel-LLMOPS-Project.git
 
-### Create Virtual Environment
-
-```bash
-python -m venv .venv
-```
-
-### Activate Environment
-
-#### Windows
-
-```bash
-.venv\Scripts\activate
-```
-
-#### Linux/macOS
-
-```bash
-source .venv/bin/activate
+cd Brand-Guardian-AI
 ```
 
 ### Install Dependencies
 
 ```bash
-pip install -r libraries.txt
+uv sync
 ```
 
----
+### Configure Environment Variables
 
-## 🔑 Environment Variables
+```bash
+cp .env.example .env
+```
 
-Create a `.env` file:
+Add:
 
 ```env
-AZURE_OPENAI_API_KEY=
-AZURE_OPENAI_ENDPOINT=
-
-AZURE_SEARCH_ENDPOINT=
-AZURE_SEARCH_API_KEY=
-AZURE_SEARCH_INDEX=
-
-AZURE_VIDEO_INDEXER_KEY=
-AZURE_VIDEO_INDEXER_ACCOUNT_ID=
-
-LANGSMITH_API_KEY=
-LANGCHAIN_TRACING_V2=true
-
-APPLICATIONINSIGHTS_CONNECTION_STRING=
+GROQ_API_KEY=your_key_here
+USE_LOCAL_MOCK=true
 ```
 
 ---
 
-## ▶️ Running the Application
-
-Start the FastAPI server:
+### Build Local Index
 
 ```bash
-python main.py
+uv run python backend/scripts/build_local_index.py
 ```
 
-or
+---
+
+### Start API
 
 ```bash
-uvicorn backend.src.api.server:app --reload
+uv run uvicorn backend.src.api.server:app --port 8000
 ```
 
-API Documentation:
+---
+
+### Start Streamlit
+
+```bash
+uv run streamlit run ui/app.py
+```
+
+---
+
+### Open Application
 
 ```text
-http://localhost:8000/docs
+UI:  http://localhost:8501
+
+API: http://localhost:8000/docs
 ```
 
 ---
 
+## 💡 Skills Demonstrated
 
-## 📜 License
+### LLMOps
 
-This project is intended for educational, research, and enterprise compliance automation use cases.
+- LangGraph orchestration
+- RAG architecture
+- Prompt engineering
+- Compliance reasoning
+- Structured output generation
+
+### MLOps
+
+- Containerization
+- Infrastructure as Code
+- CI/CD automation
+- Environment management
+
+### AI & Machine Learning
+
+- OCR pipelines
+- Speech-to-text systems
+- Embeddings
+- Vector databases
+- Large Language Models
+
+### Cloud Engineering
+
+- AWS ECS Fargate
+- Amazon ECR
+- Amazon S3
+- Secrets Manager
+- CloudWatch
+- OIDC Authentication
 
 ---
 
-## 👨‍💻 Author
+## 📄 License
 
-Built using:
-
-- LangGraph
-- Azure OpenAI
-- Azure AI Search
-- Azure Video Indexer
-- FastAPI
-- LangSmith
-- Azure Application Insights
+MIT License.
