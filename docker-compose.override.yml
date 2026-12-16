@@ -1,0 +1,43 @@
+services:
+  api:
+    # Dev overrides: mount code live so edits don't need rebuilds
+    volumes:
+      - ./backend:/app/backend
+      - ./backend/data:/app/backend/data:ro
+      - ./uploads:/app/uploads
+      - ./jobs:/app/jobs
+      - ./local_index:/app/local_index
+      - ./cookies.txt:/app/backend/data/cookies.txt:ro
+      - hf_cache:/root/.cache/huggingface
+    environment:
+      # Force local paths inside container
+      PYTHONPATH: /app
+      LOCAL_INDEX_DIR: /app/local_index
+      HF_HOME: /root/.cache/huggingface
+      PYTHONUNBUFFERED: "1"
+      # Optional: expose debug port
+      DEBUG: "true"
+    command: >
+      uv run uvicorn backend.src.api.server:app
+      --host 0.0.0.0 --port 8000 --log-level debug
+    ports:
+      - "8000:8000"
+      - "5678:5678"   # optional debugpy port if you attach a debugger
+
+  ui:
+    volumes:
+      - ./ui:/app/ui
+    environment:
+      API_BASE_URL: http://api:8000
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    command: >
+      uv run streamlit run ui/app.py
+      --server.port=8501
+      --server.address=0.0.0.0
+      --server.fileWatcherType=none
+      --server.runOnSave=false
+    ports:
+      - "8501:8501"
+
+volumes:
+  hf_cache:

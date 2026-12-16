@@ -1,0 +1,31 @@
+FROM python:3.14-slim
+
+# System deps: ffmpeg, tesseract, poppler, curl
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    tesseract-ocr \
+    poppler-utils \
+    curl \
+ && rm -rf /var/lib/apt/lists/*
+
+# Deno for yt-dlp JS challenge solving
+RUN curl -fsSL https://deno.land/install.sh | sh
+ENV DENO_INSTALL="/root/.deno"
+ENV PATH="$DENO_INSTALL/bin:$PATH"
+
+WORKDIR /app
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
+
+COPY backend ./backend
+COPY main.py ./
+COPY local_index ./local_index
+
+ENV PYTHONPATH=/app
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD curl -f http://localhost:8000/health || exit 1
+CMD ["uv","run","uvicorn","backend.src.api.server:app","--host","0.0.0.0","--port","8000","--root-path","/api"]

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[oc]
+*.pyc
+build/
+dist/
+wheels/
+*.egg-info/
+
+# Virtual envs
+.venv/
+.venv
+
+# Secrets & local data
+.env
+.env.*
+!.env.example
+cookies.txt
+*.mp4
+test.mp3
+test_img.jpg
+
+# Local artifacts
+uploads/
+jobs/
+local_index/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

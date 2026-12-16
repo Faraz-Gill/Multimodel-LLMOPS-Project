@@ -1,0 +1,41 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: compliance-api:local
+    container_name: compliance-api
+    env_file:
+      - .env
+    environment:
+      STORAGE_BACKEND: local
+      UPLOAD_DIR: /app/uploads
+      JOBS_FILE: /app/jobs/jobs.json
+      LOCAL_INDEX_DIR: /app/local_index
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - ./uploads:/app/uploads
+      - ./jobs:/app/jobs
+      - ./backend/data:/app/backend/data:ro
+      - ./local_index:/app/local_index        # <-- ChromaDB index
+      - hf_cache:/root/.cache/huggingface     # <-- cache MiniLM model
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    image: compliance-ui:local
+    container_name: compliance-ui
+    environment:
+      API_BASE_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  hf_cache:
