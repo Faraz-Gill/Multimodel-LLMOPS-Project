@@ -8,15 +8,23 @@ services:
     env_file:
       - .env
     environment:
+<<<<<<< HEAD
       STORAGE_BACKEND: local
       UPLOAD_DIR: /app/uploads
       JOBS_FILE: /app/jobs/jobs.json
       LOCAL_INDEX_DIR: /app/local_index
       HF_HOME: /root/.cache/huggingface
+=======
+      # Override storage paths so they point to mounted volumes
+      STORAGE_BACKEND: local
+      UPLOAD_DIR: /app/uploads
+      JOBS_FILE: /app/jobs/jobs.json
+>>>>>>> 17ecfea27a81c8875e2ac9d4363c3add6968ed33
     volumes:
       - ./uploads:/app/uploads
       - ./jobs:/app/jobs
       - ./backend/data:/app/backend/data:ro
+<<<<<<< HEAD
       - ./local_index:/app/local_index        # <-- ChromaDB index
       - hf_cache:/root/.cache/huggingface     # <-- cache MiniLM model
     ports:
@@ -39,3 +47,18 @@ services:
 
 volumes:
   hf_cache:
+=======
+      - hf_cache:/root/.cache/huggingface
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+volumes:
+  hf_cache:
+
+# Add the UI service here in Step 3 (commented out for now)
+#  ui:
+#    build:
+#      context: .
+#      dockerfile: Dockerfile.ui
+#    ...
+>>>>>>> 17ecfea27a81c8875e2ac9d4363c3add6968ed33

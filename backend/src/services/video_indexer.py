@@ -47,6 +47,7 @@ class VideoIndexerService:
     # ---- NEW FUNCTION: Download from Youtube
     def download_youtube_video(self, url, output_path="temp_video.mp4"):
         """
+<<<<<<< HEAD
         Downloads a Youtube video (or audio) to a local file.
         """
         yt_opts = {
@@ -63,13 +64,31 @@ class VideoIndexerService:
             "http_headers": {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             },
+=======
+        Downloads a Youtube video to a local file.
+        """
+        yt_opts = {
+            "format": "best",
+            "outtmpl": output_path, #output template
+            "quite": False,
+            "no_warnings": False,
+            #add these options:
+            'extractor_args': {'youtube': {'player_client': ['android', 'web']}},
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+                }
+>>>>>>> 17ecfea27a81c8875e2ac9d4363c3add6968ed33
         }
 
         try:
             with yt_dlp.YoutubeDL(yt_opts) as ydl:
                 ydl.download([url])
+<<<<<<< HEAD
             logger.info(f"Download complete → {output_path}")
             return output_path
+=======
+            logger.info("Download complete.")
+>>>>>>> 17ecfea27a81c8875e2ac9d4363c3add6968ed33
         except Exception as e:
             raise Exception(f"Youtube Download Failed: {str(e)}")
 

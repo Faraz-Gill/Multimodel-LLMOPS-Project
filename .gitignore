@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Python
 __pycache__/
 *.py[oc]
@@ -29,3 +30,21 @@ local_index/
 .DS_Store
 .idea/
 .vscode/
+=======
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.env
+uploads/
+jobs/
+.venv/
+__pycache__/
+>>>>>>> 17ecfea27a81c8875e2ac9d4363c3add6968ed33
