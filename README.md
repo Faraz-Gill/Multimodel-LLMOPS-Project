@@ -171,30 +171,7 @@ The platform can process:
 - Regulatory documents
 - Compliance manuals
 
-### OCR Workflow
-
-```text
-Image / PDF
-      │
-      ▼
- pdf2image (if PDF)
-      │
-      ▼
-  Tesseract OCR
-      │
-      ▼
- Extracted Text
-      │
-      ▼
-  LangGraph State
-      │
-      ▼
- ChromaDB Retrieval
-      │
-      ▼
- Compliance Audit
-
- ---
+---
  
 ```
 ### Computer Vision & OCR
