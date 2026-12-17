@@ -42,14 +42,6 @@ def setup_logfire(app=None) -> None:
     except Exception as e:
         logger.debug(f"system metrics instrumentation skipped: {e}")
 
-    # Optional LangChain/LangGraph instrumentation if the package exists
-    try:
-        from opentelemetry.instrumentation.langchain import LangchainInstrumentor
-        LangchainInstrumentor().instrument()
-        logger.info("LangChain auto-instrumentation enabled")
-    except Exception as e:
-        logger.debug(f"LangChain instrumentation skipped: {e}")
-
     # Bridge stdlib logging → Logfire WITHOUT killing terminal logs
     root = logging.getLogger()
     if not any(isinstance(h, logfire.LogfireLoggingHandler) for h in root.handlers):

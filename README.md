@@ -393,13 +393,12 @@ USE_LOCAL_MOCK=true
 ```bash
 uv run python backend/scripts/build_local_index.py
 ```
-
 ---
 
 ### Start API
 
 ```bash
-uv run uvicorn backend.src.api.server:app --port 8000
+uv run uvicorn backend.src.api.server:app --port 8000 --reload
 ```
 
 ---
