@@ -10,6 +10,105 @@ The platform ingests content from YouTube URLs (https://youtu.be/dT7S75eYhcQ) or
 
 Designed with an LLMOps-first architecture, the system supports:
 
+
+Here is the exact step-by-step logic of how it went from that PDF to PASS (0 violations):
+
+Step 1: File → Text (Tesseract OCR)
+Because you uploaded a .pdf:
+
+route_media_node set media_type = "pdf".
+
+ocr_node ran OCRService.extract_text_from_pdf():
+
+pdf2image converted the PDF pages into images at 300 DPI (using Poppler).
+
+pytesseract ran Tesseract OCR on each page.
+
+Returned a single string: ocr_text = ["Disclosures 101 ..."] (5,259 characters in your earlier log).
+
+Step 2: Text → Relevant Rules (ChromaDB RAG)
+In _local_audit(), the backend did not just send the text blindly to Groq. It first retrieved relevant compliance rules from your ./local_index:
+
+Combined text: combined = transcript + ocr_text.
+
+Embedded combined locally using all-MiniLM-L6-v2.
+
+Queried ChromaDB:
+
+python
+docs = store.similarity_search(combined, k=3)
+Got the top 3 most similar rule chunks from your indexed PDFs (logs confirmed: Retrieved 3 chunks from ['1001a-influencer-guide-508_1.pdf']).
+
+Joined those 3 chunks into the string {rules}.
+
+Step 3: Rules + Content → Verdict (Groq LLM)
+It sent both the retrieved rules and your extracted text to Groq (llama-3.3-70b-versatile, temperature=0) with this system prompt:
+
+text
+You are a senior Brand Compliance Auditor.
+
+OFFICIAL REGULATORY RULES (from local PDFs):
+{rules}
+
+INSTRUCTIONS:
+1. Analyze the transcript and OCR text below.
+2. Identify violations of the regulatory rules above.
+3. Return STRICT JSON ONLY...
+And this user prompt:
+
+text
+TRANSCRIPT: 
+ON-SCREEN TEXT (OCR): ['Disclosures 101 ...']
+Why it specifically said PASS (0 violations)
+Because the document you uploaded IS the FTC rulebook itself. Groq compared the brochure's text against the retrieved rules and wrote in the report:
+
+"The provided transcript is an informational brochure outlining FTC disclosure requirements... It does not contain any influencer endorsement content lacking a proper disclosure. The sample disclosure included ('Thanks to Acme brand for the free product! #AcmePartner #ad') follows the guidance... No violations of the disclosed regulatory rules were identified."
+
+So:
+
+Status: "PASS"
+
+Compliance Results: [] (0 issues)
+
+Report: the explanation text above.
+
+How it decides FAIL instead
+If you upload a different file containing violating claims (e.g., a video transcript or image saying "100% guaranteed miracle cure"), Step 1 extracts that text, Step 2 retrieves the same FTC rule chunks from Chroma, and Step 3 asks Groq to check for violations. Groq will return:
+
+json
+{
+  "compliance_results": [
+    {
+      "category": "Misleading Claims",
+      "severity": "CRITICAL",
+      "description": "..."
+    }
+  ],
+  "status": "FAIL",
+  "final_report": "..."
+}
+And Streamlit will show FAIL, count Violations: 1, and render a red violation card.
+
+---
+## Visual Flow
+[ONE-TIME: build_local_index.py]
+backend/data/*.pdf  ──►  chunk  ──►  MiniLM embed  ──►  local_index/ (ChromaDB)
+                                                           (36 rule chunks)
+
+[EVERY AUDIT: upload in Streamlit]
+uploaded file  ──►  OCR / Whisper  ──►  text
+                                          │
+                                          ▼
+                              similarity_search(text, k=3)
+                                          │
+                                          ▼
+                        top 3 rule chunks from local_index/
+                                          │
+                                          ▼
+                       Groq LLM (rules + uploaded text) ──► PASS / FAIL JSON
+---
+
+
 ## ✨ Core Features
 
 - 🖼️ Advanced OCR pipeline using Tesseract OCR + Poppler

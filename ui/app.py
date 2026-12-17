@@ -2,7 +2,7 @@ import os
 import tempfile
 import streamlit as st
 
-from ui import api_client as api
+import api_client as api
 
 st.set_page_config(
     page_title="Brand Guardian AI",
