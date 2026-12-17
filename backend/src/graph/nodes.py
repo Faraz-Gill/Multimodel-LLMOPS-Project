@@ -283,7 +283,7 @@ def _get_local_llm():
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
             raise Exception("GROQ_API_KEY not set in .env")
-        model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
         _LOCAL_LLM = ChatGroq(
             model=model,
             temperature=0,
@@ -296,7 +296,7 @@ def _local_audit(transcript: str, ocr_text: list) -> Dict[str, Any]:
     """
     Local RAG audit with Groq LLM:
       1. Query local ChromaDB with transcript/OCR text
-      2. Feed top-3 rule chunks + content to Groq (llama-3.3-70b-versatile)
+      2. Feed top-3 rule chunks + content to Groq (openai/gpt-oss-120b)
       3. Parse JSON response
     """
     combined = f"{transcript} {' '.join(ocr_text)}".strip()

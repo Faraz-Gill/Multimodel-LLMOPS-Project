@@ -11,10 +11,10 @@ The platform ingests content from YouTube URLs (https://youtu.be/dT7S75eYhcQ) or
 Designed with an LLMOps-first architecture, the system supports:
 
 
-Here is the exact step-by-step logic of how it went from that PDF to PASS (0 violations):
+Here is the exact step-by-step logic of how it went from that PDF or Video Audio to PASS (0 violations):
 
-Step 1: File → Text (Tesseract OCR)
-Because you uploaded a .pdf:
+Step 1: File → Text (Tesseract OCR) 
+
 
 route_media_node set media_type = "pdf".
 
@@ -24,10 +24,10 @@ pdf2image converted the PDF pages into images at 300 DPI (using Poppler).
 
 pytesseract ran Tesseract OCR on each page.
 
-Returned a single string: ocr_text = ["Disclosures 101 ..."] (5,259 characters in your earlier log).
+Returned a single string: ocr_text = ["Disclosures 101 ..."] (5,259 characters).
 
 Step 2: Text → Relevant Rules (ChromaDB RAG)
-In _local_audit(), the backend did not just send the text blindly to Groq. It first retrieved relevant compliance rules from your ./local_index:
+In _local_audit(), the backend did not just send the text blindly to Groq. It first retrieved relevant compliance rules from ./local_index:
 
 Combined text: combined = transcript + ocr_text.
 
@@ -35,16 +35,16 @@ Embedded combined locally using all-MiniLM-L6-v2.
 
 Queried ChromaDB:
 
-python
+
 docs = store.similarity_search(combined, k=3)
-Got the top 3 most similar rule chunks from your indexed PDFs (logs confirmed: Retrieved 3 chunks from ['1001a-influencer-guide-508_1.pdf']).
+Got the top 3 most similar rule chunks from  indexed PDFs (logs confirmed: Retrieved 3 chunks from ['1001a-influencer-guide-508_1.pdf']), ["youtube-ad-specs"]
 
 Joined those 3 chunks into the string {rules}.
 
 Step 3: Rules + Content → Verdict (Groq LLM)
-It sent both the retrieved rules and your extracted text to Groq (llama-3.3-70b-versatile, temperature=0) with this system prompt:
+It sent both the retrieved rules and  extracted text to Groq (openai/gpt-oss-120b, temperature=0) with this system prompt:
 
-text
+
 You are a senior Brand Compliance Auditor.
 
 OFFICIAL REGULATORY RULES (from local PDFs):
@@ -56,7 +56,7 @@ INSTRUCTIONS:
 3. Return STRICT JSON ONLY...
 And this user prompt:
 
-text
+
 TRANSCRIPT: 
 ON-SCREEN TEXT (OCR): ['Disclosures 101 ...']
 Why it specifically said PASS (0 violations)
@@ -340,7 +340,7 @@ Deploys to AWS using:
 | PDF Extraction | pdf2image + Poppler |
 | RAG Retrieval | ChromaDB |
 | Embeddings | all-MiniLM-L6-v2 |
-| LLM Reasoning | Groq Llama 3.3 70B |
+| LLM Reasoning | Groq openai/gpt-oss-120b |
 | Cloud LLM | Azure OpenAI GPT-4o |
 | Workflow Engine | LangGraph |
 | Backend API | FastAPI |
