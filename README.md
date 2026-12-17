@@ -277,6 +277,17 @@ Deploys to AWS using:
 
 ---
 
+---
+## ⭐ Key Engineering Highlights
+
+- End-to-end multimodal AI pipeline
+- LangGraph workflow orchestration
+- OCR + Speech + RAG integration
+- AWS ECS production deployment
+- GitHub Actions OIDC CI/CD
+- OpenTelemetry and Logfire observability
+---
+
 ## 🏗️ Architecture
 
 ### Local Development
