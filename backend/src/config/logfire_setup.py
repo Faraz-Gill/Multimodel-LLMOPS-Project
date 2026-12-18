@@ -1,6 +1,7 @@
 import os
 import logging
 import logfire
+from backend.src.config.settings import settings
 
 logger = logging.getLogger("logfire-setup")
 
@@ -18,8 +19,8 @@ def setup_logfire(app=None) -> None:
       - requests (yt-dlp / VI)
       - system metrics (CPU/RAM)
     """
-    token = os.getenv("LOGFIRE_TOKEN")
-    service_name = os.getenv("LOGFIRE_SERVICE_NAME", "brand-guardian")
+    token = settings.logfire_token
+    service_name = settings.logfire_service_name
 
     logfire.configure(
         token=token if token else None,
