@@ -15,11 +15,12 @@ from langchain_core.messages import SystemMessage, HumanMessage
 
 from backend.src.graph.state import VideoAuditState
 from backend.src.services import VideoIndexerService, OCRService, AudioService
+from backend.src.config.settings import settings
 
 logger = logging.getLogger("brand-guardian")
 logging.basicConfig(level=logging.INFO)
 
-USE_LOCAL_MOCK = os.getenv("USE_LOCAL_MOCK", "false").lower() == "true"
+USE_LOCAL_MOCK = settings.use_local_mock
 
 
 # -----------------------------------------------------------
@@ -259,7 +260,7 @@ def _get_local_store():
         from langchain_huggingface import HuggingFaceEmbeddings
         from langchain_chroma import Chroma
 
-        index_dir = os.getenv("LOCAL_INDEX_DIR", "local_index")
+        index_dir = settings.local_index_dir
         if not os.path.exists(index_dir):
             raise Exception(
                 f"Local index not found at '{index_dir}'. "
@@ -280,10 +281,10 @@ def _get_local_llm():
     if _LOCAL_LLM is None:
         from langchain_groq import ChatGroq
 
-        api_key = os.getenv("GROQ_API_KEY")
+        api_key = settings.groq_api_key
         if not api_key:
             raise Exception("GROQ_API_KEY not set in .env")
-        model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+        model = settings.groq_model
         _LOCAL_LLM = ChatGroq(
             model=model,
             temperature=0,

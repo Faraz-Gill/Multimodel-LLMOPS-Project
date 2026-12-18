@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # ---- Local RAG ----
     local_index_dir: str = "./local_index"
     groq_api_key: str | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
     # ---- Observability ----
     logfire_token: str | None = None
