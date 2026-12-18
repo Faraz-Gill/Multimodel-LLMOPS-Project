@@ -1,3 +1,7 @@
+# Stage 1: Get the Deno binary from the official image
+FROM denoland/deno:bin-2.1.4 AS deno-binary
+
+# Stage 2: Your main API image
 FROM python:3.13-slim
 
 # System deps: ffmpeg, tesseract, poppler, curl
@@ -8,10 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
  && rm -rf /var/lib/apt/lists/*
 
-# Deno for yt-dlp JS challenge solving
-RUN curl -fsSL https://deno.land/install.sh | sh
-ENV DENO_INSTALL="/root/.deno"
-ENV PATH="$DENO_INSTALL/bin:$PATH"
+# Copy the Deno binary into the image
+COPY --from=deno-binary /deno /usr/local/bin/deno
 
 WORKDIR /app
 RUN pip install --no-cache-dir uv
