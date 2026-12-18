@@ -8,10 +8,6 @@ uploads/
 jobs/
 tests/
 infra/
-<<<<<<< HEAD
-=======
-ui/
->>>>>>> 17ecfea27a81c8875e2ac9d4363c3add6968ed33
 README.md
 *.md
 .DS_Store
