@@ -11,19 +11,15 @@ from dotenv import load_dotenv
 # Load env BEFORE anything that reads it
 load_dotenv(override=True)
 
-# Configure Logfire ONCE at process start
-logfire.configure(
-    service_name="brand-guardian-api",
-    send_to_logfire="if-token-present",  # console-only if LOGFIRE_TOKEN is unset
-    inspect_arguments=False,
-)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("api-logger")
 
+
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, BackgroundTasks
 from pydantic import BaseModel
 
+from backend.src.config.logfire_setup import setup_logfire
 from backend.src.api.telemetry import setup_telemetry
 setup_telemetry()
 
@@ -37,8 +33,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Instrument FastAPI requests with Logfire spans
-logfire.instrument_fastapi(app)
+setup_logfire(app) 
 
 
 # -------------------- Models --------------------
