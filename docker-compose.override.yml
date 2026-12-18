@@ -3,11 +3,9 @@ services:
     # Dev overrides: mount code live so edits don't need rebuilds
     volumes:
       - ./backend:/app/backend
-      - ./backend/data:/app/backend/data:ro
       - ./uploads:/app/uploads
       - ./jobs:/app/jobs
       - ./local_index:/app/local_index
-      - ./cookies.txt:/app/backend/data/cookies.txt:ro
       - hf_cache:/root/.cache/huggingface
     environment:
       # Force local paths inside container
@@ -15,14 +13,12 @@ services:
       LOCAL_INDEX_DIR: /app/local_index
       HF_HOME: /root/.cache/huggingface
       PYTHONUNBUFFERED: "1"
-      # Optional: expose debug port
       DEBUG: "true"
     command: >
       uv run uvicorn backend.src.api.server:app
-      --host 0.0.0.0 --port 8000 --log-level debug
+      --host 0.0.0.0 --port 8000 --log-level info
     ports:
       - "8000:8000"
-      - "5678:5678"   # optional debugpy port if you attach a debugger
 
   ui:
     volumes:

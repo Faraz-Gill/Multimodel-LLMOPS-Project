@@ -1,10 +1,10 @@
-# Stage 1: Get the Deno binary from the official image
+# Stage 1: Get the Deno binary
 FROM denoland/deno:bin-2.1.4 AS deno-binary
 
-# Stage 2: Your main API image
+# Stage 2: Main API image
 FROM python:3.13-slim
 
-# System deps: ffmpeg, tesseract, poppler, curl
+# System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     tesseract-ocr \
@@ -12,23 +12,35 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
  && rm -rf /var/lib/apt/lists/*
 
-# Copy the Deno binary into the image
+# Copy Deno binary
 COPY --from=deno-binary /deno /usr/local/bin/deno
 
-WORKDIR /app
-RUN pip install --no-cache-dir uv
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# Set working directory
+WORKDIR /app
+
+# Copy dependency files
 COPY pyproject.toml uv.lock ./
+
+# Install dependencies
 RUN uv sync --frozen --no-dev
 
+# Copy application files
 COPY backend ./backend
 COPY main.py ./
 COPY local_index ./local_index
 
+# Python path
 ENV PYTHONPATH=/app
+
+# Expose API port
 EXPOSE 8000
 
+# Health check
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD curl -f http://localhost:8000/health || exit 1
+    CMD curl -f http://localhost:8000/health || exit 1
 
-CMD ["uv", "run", "uvicorn", "backend.src.api.server:app", "--host", "0.0.0.0", "--port", "8000"]
+# Start FastAPI
+CMD ["uv", "run", "--no-sync", "uvicorn", "backend.src.api.server:app", "--host", "0.0.0.0", "--port", "8000"]
