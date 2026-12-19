@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     storage_backend: str = "local"          # local | s3
     upload_dir: str = "./uploads"
     jobs_file: str = "./jobs/jobs.json"
+    API_BASE_URL: str = "http://localhost:8000"
     aws_region: str = "eu-central-1"
     s3_bucket: str | None = None
 
