@@ -84,7 +84,7 @@ def _run_workflow_job(job_id: str, payload: dict):
             "errors": final_state.get("errors", []),
             "transcript_preview": (final_state.get("transcript") or ""),
             "ocr_preview": (
-                (final_state.get("ocr_text") or [""]
+                (final_state.get("ocr_text") or [""])
                 if final_state.get("ocr_text")
                 else ""
             ),
