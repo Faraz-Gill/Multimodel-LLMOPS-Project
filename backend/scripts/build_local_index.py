@@ -8,13 +8,7 @@ from dotenv import load_dotenv
 load_dotenv(override=True)
 
 import logfire
-
-# Configure Logfire once for standalone script runs
-logfire.configure(
-    service_name="brand-guardian-indexer",
-    send_to_logfire="if-token-present",  # console-only if LOGFIRE_TOKEN is unset
-    inspect_arguments=False,
-)
+from backend.src.config.logfire_setup import setup_logfire
 
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -25,6 +19,9 @@ from backend.src.services.ocr_service import OCRService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("local-indexer")
+
+# Configure Logfire 
+setup_logfire() 
 
 DATA_DIR = "backend/data"
 INDEX_DIR = "local_index"
