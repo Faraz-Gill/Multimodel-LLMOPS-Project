@@ -82,9 +82,9 @@ def _run_workflow_job(job_id: str, payload: dict):
             "final_report": final_state.get("final_report", "No report generated."),
             "compliance_results": final_state.get("compliance_results", []),
             "errors": final_state.get("errors", []),
-            "transcript_preview": (final_state.get("transcript") or "")[:500],
+            "transcript_preview": (final_state.get("transcript") or ""),
             "ocr_preview": (
-                (final_state.get("ocr_text") or [""])[0][:500]
+                (final_state.get("ocr_text") or [""]
                 if final_state.get("ocr_text")
                 else ""
             ),
