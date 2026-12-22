@@ -16,7 +16,7 @@ services:
       DEBUG: "true"
     command: >
       uv run uvicorn backend.src.api.server:app
-      --host 0.0.0.0 --port 8000 --log-level info
+      --host 0.0.0.0 --port 8000 --reload --log-level info
     ports:
       - "8000:8000"
 
