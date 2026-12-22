@@ -6,7 +6,7 @@ Brand Guardian AI is a production-oriented multimodal compliance auditing platfo
 
 LLMOps-grade multimodal compliance auditing platform that combines OCR, speech-to-text, Retrieval-Augmented Generation (RAG), and LLM reasoning to analyze videos, audio, images, screenshots, scanned PDFs, and regulatory documents.
 
-The platform ingests content from YouTube URLs (https://youtu.be/dT7S75eYhcQ) or uploaded files, extracts spoken and visual information using Whisper, FFmpeg, and Tesseract OCR, retrieves relevant compliance rules through a Retrieval-Augmented Generation (RAG) pipeline powered by ChromaDB, and generates structured PASS/FAIL compliance verdicts using Groq-hosted LLMs or Azure OpenAI.
+The platform ingests content from YouTube URLs ( https://youtu.be/dT7S75eYhcQ ) or uploaded files, extracts spoken and visual information using Whisper, FFmpeg, and Tesseract OCR, retrieves relevant compliance rules through a Retrieval-Augmented Generation (RAG) pipeline powered by ChromaDB, and generates structured PASS/FAIL compliance verdicts using Groq-hosted LLMs or Azure OpenAI.
 
 Designed with an LLMOps-first architecture, the system supports:
 

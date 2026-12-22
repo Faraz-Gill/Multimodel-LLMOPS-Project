@@ -74,7 +74,7 @@ tab_url, tab_file, tab_hist = st.tabs(["🎥 YouTube URL", "📁 Upload File", "
 # ---- YouTube ----
 with tab_url:
     st.subheader("Audit a YouTube video")
-    url = st.text_input("YouTube URL", placeholder="https://youtu.be/...")
+    url = st.text_input("YouTube URL", value="https://youtu.be/dT7S75eYhcQ", placeholder="https://youtu.be/...")
     if st.button("Run Audit", type="primary", key="btn_url") and url:
         with st.spinner("Running audit (download → Whisper → audit)..."):
             try:
