@@ -532,6 +532,32 @@ API: http://localhost:8000/docs
 - OIDC Authentication
 
 ---
+# YOLO11 Logo Detector — Fine-Tuning
+
+Dataset: `gabvero/logo-detections` v2 (Roboflow)
+- 27 brand logo classes (adidas, apple, bmw, ..., yahoo)
+- Train: 523 images | Val: 149 images | Test: 75 images
+
+## Training
+Base model: `yolo11n.pt` (COCO pretrained)
+- Epochs: 50, imgsz: 640, batch: 16, device: T4 GPU (free Colab)
+- Project: `/content/runs/logo_detector_full`
+
+## Results — Full Fine-Tuning vs LoRA
+
+| Method | mAP@0.5 | mAP@0.5:0.95 | Precision | Recall | Inference |
+|---|---|---|---|---|---|
+| Full fine-tune (YOLO11n, 50 ep) | **0.667** | **0.502** | **0.687** | **0.612** | **4.0 ms** |
+| LoRA (YOLO-Master, r=16) | 0.549 | 0.403 | 0.568 | 0.501 | 9.4 ms |
+
+**Takeaway:** Full fine-tuning outperforms LoRA on CNN-based YOLO11n (+0.118 mAP@0.5) and runs 2.3× faster at inference. LoRA on conv-heavy detectors saves memory/params but trades off accuracy.
+
+## Artifacts
+- `colab_finetune_yolo11_logo_detector.ipynb` — reproducible Colab notebook
+- `../models/logo_detector.pt` — fine-tuned weights (full fine-tune)
+- `docs/screenshots/training_results_full.png` — mAP/loss curves
+- `docs/screenshots/training_results_lora.png` — LoRA curves
+- `docs/screenshots/val_batch0_pred_full.jpg` — sample predictions
 
 ## 📄 License
 
