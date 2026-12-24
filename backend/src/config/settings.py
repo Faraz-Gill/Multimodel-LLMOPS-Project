@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     frame_sample_seconds: float = 2.0
     detection_confidence: float = 0.35
     max_frames: int = 30
-    ROBOFLOW_API_KEY: str | None = None
+    roboflow_api_key: str | None = None
+   
 
     # ---- Azure OpenAI (optional so local mock works without keys) ----
     azure_openai_endpoint: str | None = None

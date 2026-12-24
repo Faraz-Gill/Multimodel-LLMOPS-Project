@@ -58,6 +58,11 @@ def render_result(result: dict):
         for e in errors:
             st.code(str(e))
 
+    dets = result.get("detections") or []
+    if dets:
+        st.subheader("Visual detections")
+        st.dataframe(dets, use_container_width=True)
+
     st.subheader("Report")
     st.markdown(result.get("final_report") or "_No report_")
 

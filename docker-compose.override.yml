@@ -5,6 +5,7 @@ services:
       - ./backend:/app/backend
       - ./uploads:/app/uploads
       - ./jobs:/app/jobs
+      - ./backend/models:/app/backend/models:ro
       - ./local_index:/app/local_index
       - hf_cache:/root/.cache/huggingface
     environment:
