@@ -13,6 +13,15 @@ class Settings(BaseSettings):
     aws_region: str = "eu-central-1"
     s3_bucket: str | None = None
 
+
+        # ---- Computer Vision ----
+    models_dir: str = "./backend/models"
+    yolo_model_path: str = "./backend/models/logo_detector.pt"
+    frame_sample_seconds: float = 2.0
+    detection_confidence: float = 0.35
+    max_frames: int = 30
+    ROBOFLOW_API_KEY: str | None = None
+
     # ---- Azure OpenAI (optional so local mock works without keys) ----
     azure_openai_endpoint: str | None = None
     azure_openai_api_key: str | None = None

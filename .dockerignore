@@ -11,3 +11,5 @@ infra/
 README.md
 *.md
 .DS_Store
+backend/models/*.pt
+backend/training/runs/
