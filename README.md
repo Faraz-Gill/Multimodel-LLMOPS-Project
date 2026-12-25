@@ -1554,7 +1554,7 @@ CloudWatch supports centralized logging for AWS-hosted application services.
 
 Roboflow logo detection dataset containing 27 brand logo classes.
 
-docs/screenshots/roboflow_page.png
+![Roboflow Dataset](docs/screenshots/roboflow_page.png)
 
 ---
 
@@ -1562,7 +1562,7 @@ docs/screenshots/roboflow_page.png
 
 YOLO11n training curves showing model performance across training epochs.
 
-docs/screenshots/training_results_full.png
+![Full Fine-Tuning Results](docs/screenshots/training_results_full.png)
 
 ---
 
@@ -1570,7 +1570,7 @@ docs/screenshots/training_results_full.png
 
 Training curves from the LoRA-based adaptation experiment.
 
-docs/screenshots/Lora_results_lora.png
+![LoRA Training Results](docs/screenshots/Lora_results_lora.png)
 
 ---
 
@@ -1578,7 +1578,7 @@ docs/screenshots/Lora_results_lora.png
 
 Sample video processing and visual detection results.
 
-docs/screenshots/sample_video_test.png
+![Video Processing Test](docs/screenshots/sample_video_test.png)
 
 ---
 
@@ -1586,7 +1586,7 @@ docs/screenshots/sample_video_test.png
 
 Fine-tuned YOLO11n model detecting logos in an image.
 
-docs/screenshots/test_logo_detection.png
+![Logo Detection Test](docs/screenshots/test_logo_detection.png)
 
 ---
 
@@ -1594,7 +1594,7 @@ docs/screenshots/test_logo_detection.png
 
 Backend terminal output showing visual detection results.
 
-docs/screenshots/visual_detections_terminal_1.png
+![API Visual Detection](docs/screenshots/visual_detections_terminal_1.png)
 
 ---
 
@@ -1602,7 +1602,7 @@ docs/screenshots/visual_detections_terminal_1.png
 
 Backend output showing the integration of YOLO detections with Groq RAG compliance reasoning.
 
-docs/screenshots/visual_detections_terminal_2.png
+![API Compliance Audit](docs/screenshots/visual_detections_terminal_2.png)
 
 ---
 
@@ -1610,9 +1610,10 @@ docs/screenshots/visual_detections_terminal_2.png
 
 Streamlit interface displaying visual detections and compliance results.
 
-docs/screenshots/visual_detections_streamlit.png
+![Streamlit Dashboard](docs/screenshots/visual_detections_streamlit.png)
 
 ---
+
 
 # 🚀 Future Improvements
 
