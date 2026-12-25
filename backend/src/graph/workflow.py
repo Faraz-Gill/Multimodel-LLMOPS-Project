@@ -15,6 +15,10 @@ def _route(state: VideoAuditState) -> str:
     return state.get("media_type", "unknown")
 
 
+def _after_ocr(state: VideoAuditState) -> str:
+    return "visual_detect" if state.get("media_type") == "image" else "auditor"
+
+
 def create_graph():
     wf = StateGraph(VideoAuditState)
 
@@ -31,7 +35,8 @@ def create_graph():
     wf.add_conditional_edges(
         "router", _route,
         {
-            "video": "frame_extractor",
+            "youtube": "indexer",          # YouTube → yt-dlp + Whisper → frames + YOLO
+            "video": "frame_extractor",    # uploaded video → frames + YOLO
             "image": "ocr",
             "pdf": "ocr",
             "audio": "audio",
@@ -39,20 +44,20 @@ def create_graph():
         },
     )
 
-    # Video path: frames → detections → auditor
+    # YouTube: indexer → frame_extractor → visual_detect → auditor
+    wf.add_edge("indexer", "frame_extractor")
+
+    # Uploaded video: frame_extractor → visual_detect → auditor
     wf.add_edge("frame_extractor", "visual_detect")
     wf.add_edge("visual_detect", "auditor")
 
-    # Image path: ocr → visual_detect → auditor (add conditional after OCR)
-    def _after_ocr(state: VideoAuditState) -> str:
-        return "visual_detect" if state.get("media_type") == "image" else "auditor"
-
+    # Image: ocr → visual_detect → auditor
     wf.add_conditional_edges(
         "ocr", _after_ocr,
         {"visual_detect": "visual_detect", "auditor": "auditor"},
     )
 
-    # Audio / PDF paths
+    # Audio / PDF: → auditor
     wf.add_edge("audio", "auditor")
 
     wf.add_edge("auditor", END)

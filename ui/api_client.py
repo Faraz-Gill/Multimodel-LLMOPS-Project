@@ -3,9 +3,9 @@ import time
 import requests
 from backend.src.config.settings import settings
 
-# API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
+API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
 
-# settings.API_BASE_URL
+#settings.API_BASE_URL
 
 
 def health():
