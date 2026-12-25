@@ -30,5 +30,6 @@ local_index/
 .DS_Store
 .idea/
 .vscode/
+*.part
 
 .hf_cache/
