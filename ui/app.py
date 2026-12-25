@@ -58,6 +58,20 @@ def render_result(result: dict):
         for e in errors:
             st.code(str(e))
 
+    dets = result.get("detections") or []
+    if dets:
+        st.subheader("Visual detections (YOLO11)")
+        rows = [
+            {
+                "label": d.get("label"),
+                "confidence": d.get("confidence"),
+                "timestamp_s": d.get("timestamp"),
+                "bbox": d.get("bbox"),
+            }
+            for d in dets
+        ]
+        st.dataframe(rows, use_container_width=True)
+
     st.subheader("Report")
     st.markdown(result.get("final_report") or "_No report_")
 

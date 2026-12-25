@@ -53,6 +53,9 @@ class AuditResponse(BaseModel):
     status: str
     final_report: str
     compliance_results: List[ComplianceIssue] = []
+    detections: List[dict] = []
+    transcript_preview: str = ""
+    ocr_preview: str = ""
 
 
 class JobCreated(BaseModel):
@@ -82,11 +85,12 @@ def _run_workflow_job(job_id: str, payload: dict):
             "final_report": final_state.get("final_report", "No report generated."),
             "compliance_results": final_state.get("compliance_results", []),
             "errors": final_state.get("errors", []),
-            "transcript_preview": (final_state.get("transcript") or ""),
+            "detections": final_state.get("detections", []),
+            "frames": len(final_state.get("frames", []) or []),
+            "transcript_preview": (final_state.get("transcript") or "")[:500],
             "ocr_preview": (
-                (final_state.get("ocr_text") or [""])
-                if final_state.get("ocr_text")
-                else ""
+                (final_state.get("ocr_text") or [""])[0][:500]
+                if final_state.get("ocr_text") else ""
             ),
         }
         job_store.update(job_id, status="done", result=result)
@@ -111,7 +115,6 @@ async def audit_video(request: AuditRequest):
     initial_inputs = {
         "video_url": request.video_url,
         "video_id": video_id_short,
-        "media_type": "video",
         "compliance_results": [],
         "errors": [],
     }
@@ -123,6 +126,12 @@ async def audit_video(request: AuditRequest):
             status=final_state.get("final_status", "UNKNOWN"),
             final_report=final_state.get("final_report", "No Report generated."),
             compliance_results=final_state.get("compliance_results", []),
+            detections=final_state.get("detections", []),
+            transcript_preview=(final_state.get("transcript") or "")[:500],
+            ocr_preview=(
+                (final_state.get("ocr_text") or [""])[0][:500]
+                if final_state.get("ocr_text") else ""
+            ),
         )
     except Exception as e:
         logger.error(f"Audit Failed: {str(e)}")

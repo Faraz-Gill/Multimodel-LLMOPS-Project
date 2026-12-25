@@ -10,7 +10,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     poppler-utils \
     curl \
+    libgl1 \
+    libglib2.0-0 \
  && rm -rf /var/lib/apt/lists/*
+
+# CPU-only torch before uv sync to avoid CUDA downloads
+RUN uv pip install --system --index-url https://download.pytorch.org/whl/cpu \
+    torch torchvision
 
 # Copy Deno binary
 COPY --from=deno-binary /deno /usr/local/bin/deno

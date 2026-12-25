@@ -1,6 +1,4 @@
-import os
 from langgraph.graph import StateGraph, END
-
 from backend.src.graph.state import VideoAuditState
 from backend.src.graph.nodes import (
     route_media_node,
@@ -8,21 +6,17 @@ from backend.src.graph.nodes import (
     ocr_node,
     audio_node,
     audit_content_node,
+    frame_extractor_node,
+    visual_detect_node,
 )
-
-USE_LOCAL_MOCK = os.getenv("USE_LOCAL_MOCK", "false").lower() == "true"
 
 
 def _route(state: VideoAuditState) -> str:
-    """Conditional edge: route based on media_type (and mock mode)."""
-    mt = state.get("media_type", "unknown")
+    return state.get("media_type", "unknown")
 
-    # In local mock mode, any non-YouTube video goes straight to Whisper
-    # (avoids instantiating Azure Video Indexer entirely).
-    if USE_LOCAL_MOCK and mt == "video" and not state.get("video_url"):
-        return "audio"
 
-    return mt
+def _after_ocr(state: VideoAuditState) -> str:
+    return "visual_detect" if state.get("media_type") == "image" else "auditor"
 
 
 def create_graph():
@@ -33,14 +27,16 @@ def create_graph():
     wf.add_node("ocr", ocr_node)
     wf.add_node("audio", audio_node)
     wf.add_node("auditor", audit_content_node)
+    wf.add_node("frame_extractor", frame_extractor_node)
+    wf.add_node("visual_detect", visual_detect_node)
 
     wf.set_entry_point("router")
 
     wf.add_conditional_edges(
-        "router",
-        _route,
+        "router", _route,
         {
-            "video": "indexer",   # YouTube URL → indexer (local branch inside node)
+            "youtube": "indexer",          # YouTube → yt-dlp + Whisper → frames + YOLO
+            "video": "frame_extractor",    # uploaded video → frames + YOLO
             "image": "ocr",
             "pdf": "ocr",
             "audio": "audio",
@@ -48,11 +44,23 @@ def create_graph():
         },
     )
 
-    wf.add_edge("indexer", "auditor")
-    wf.add_edge("ocr", "auditor")
-    wf.add_edge("audio", "auditor")
-    wf.add_edge("auditor", END)
+    # YouTube: indexer → frame_extractor → visual_detect → auditor
+    wf.add_edge("indexer", "frame_extractor")
 
+    # Uploaded video: frame_extractor → visual_detect → auditor
+    wf.add_edge("frame_extractor", "visual_detect")
+    wf.add_edge("visual_detect", "auditor")
+
+    # Image: ocr → visual_detect → auditor
+    wf.add_conditional_edges(
+        "ocr", _after_ocr,
+        {"visual_detect": "visual_detect", "auditor": "auditor"},
+    )
+
+    # Audio / PDF: → auditor
+    wf.add_edge("audio", "auditor")
+
+    wf.add_edge("auditor", END)
     return wf.compile()
 
 

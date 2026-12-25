@@ -3,6 +3,7 @@ import os
 import logging
 import re
 import uuid
+import tempfile
 from typing import Any, Dict
 
 import logfire
@@ -14,8 +15,14 @@ from langchain_community.vectorstores import AzureSearch
 from langchain_core.messages import SystemMessage, HumanMessage
 
 from backend.src.graph.state import VideoAuditState
-from backend.src.services import VideoIndexerService, OCRService, AudioService
 from backend.src.config.settings import settings
+from backend.src.services import (
+    VideoIndexerService,
+    OCRService,
+    AudioService,
+    VideoFrameService,
+    DetectionService,
+)
 
 logger = logging.getLogger("brand-guardian")
 logging.basicConfig(level=logging.INFO)
@@ -39,22 +46,18 @@ def route_media_node(state: VideoAuditState) -> Dict[str, Any]:
             return {"media_type": mt}
 
         if state.get("video_url"):
-            logfire.info("Router: detected YouTube URL → video")
-            return {"media_type": "video"}
+            logfire.info("Router: detected YouTube URL → youtube")
+            return {"media_type": "youtube"}
 
         path = state.get("local_file_path", "")
         ext = os.path.splitext(path)[1].lower()
         if ext in {".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp"}:
-            logfire.info(f"Router: {ext} → image")
             return {"media_type": "image"}
         if ext == ".pdf":
-            logfire.info(f"Router: {ext} → pdf")
             return {"media_type": "pdf"}
         if ext in {".mp3", ".wav", ".m4a", ".flac", ".ogg"}:
-            logfire.info(f"Router: {ext} → audio")
             return {"media_type": "audio"}
         if ext in {".mp4", ".mov", ".mkv", ".webm"}:
-            logfire.info(f"Router: {ext} → video")
             return {"media_type": "video"}
 
         logfire.error(f"Router: unsupported media: {path}")
@@ -95,6 +98,7 @@ def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
                         "format": "best",
                         "outtmpl": dl_name,
                         "quiet": True,
+                        "no_warnings": False,
                         "extractor_args": {
                             "youtube": {"player_client": ["ios", "tv", "mweb"]}
                         },
@@ -118,17 +122,17 @@ def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
                     if os.path.exists(wav):
                         os.remove(wav)
 
-                if video_url and os.path.exists(dl_name):
-                    os.remove(dl_name)
-
+                # DO NOT delete the video file — frame_extractor needs it
                 logfire.info(
                     "Indexer (local mock) complete",
                     transcript_chars=len(transcript),
+                    local_path=local_path,
                 )
                 return {
                     "transcript": transcript,
                     "ocr_text": [],
                     "video_metadata": {"platform": "local_whisper", "source": video_id},
+                    "local_file_path": local_path,
                 }
 
             # ---- CLOUD PATH (Azure VI) ----
@@ -143,11 +147,10 @@ def index_video_node(state: VideoAuditState) -> Dict[str, Any]:
                 raise Exception("No video_url or local_file_path.")
 
             azure_id = vi.upload_video(local_path, video_name=video_id)
-            if video_url and os.path.exists(local_path):
-                os.remove(local_path)
-
+            # Keep local file for frame_extractor as well
             raw = vi.wait_for_processing(azure_id)
             data = vi.extract_data(raw)
+            data["local_file_path"] = local_path
             logfire.info(
                 "Indexer (Azure VI) complete",
                 azure_id=azure_id,
@@ -293,24 +296,36 @@ def _get_local_llm():
     return _LOCAL_LLM
 
 
-def _local_audit(transcript: str, ocr_text: list) -> Dict[str, Any]:
-    """
-    Local RAG audit with Groq LLM:
-      1. Query local ChromaDB with transcript/OCR text
-      2. Feed top-3 rule chunks + content to Groq (openai/gpt-oss-120b)
-      3. Parse JSON response
-    """
+def _local_audit(transcript: str, ocr_text: list, detections: list | None = None) -> Dict[str, Any]:
+    detections = detections or []
     combined = f"{transcript} {' '.join(ocr_text)}".strip()
-    if not combined:
+
+    if not combined and not detections:
         return {
             "final_status": "FAIL",
             "final_report": "No content to audit.",
             "compliance_results": [],
         }
 
+    # Retrieval (use text; if no text but detections exist, search by detected labels)
+    query = combined or " ".join(d.get("label", "") for d in detections)
+
+    import json as _j
+    det_summary = _j.dumps(
+        [
+            {
+                "label": d["label"],
+                "confidence": d["confidence"],
+                "timestamp": d.get("timestamp"),
+            }
+            for d in detections[:20]
+        ],
+        indent=1,
+    )
+
     try:
         store = _get_local_store()
-        docs = store.similarity_search(combined, k=3)
+        docs = store.similarity_search(query, k=3)
     except Exception as e:
         logger.error(f"[LocalAudit] Retrieval failed: {e}")
         return {
@@ -354,9 +369,9 @@ Rules:
 """
 
     user_message = f"""
-VIDEO METADATA: {'transcript present' if transcript else 'ocr only'}
 TRANSCRIPT: {transcript}
 ON-SCREEN TEXT (OCR): {ocr_text}
+VISUAL DETECTIONS (YOLO): {det_summary}
 """
 
     try:
@@ -394,6 +409,50 @@ ON-SCREEN TEXT (OCR): {ocr_text}
             "compliance_results": [],
         }
 
+# --------------CV NODES-----------------
+def frame_extractor_node(state: VideoAuditState) -> Dict[str, Any]:
+    """Extract sampled frames from a local video file."""
+    path = state.get("local_file_path")
+    with logfire.span("node.frame_extractor", path=path):
+        try:
+            out_dir = tempfile.mkdtemp(prefix="frames_")
+            svc = VideoFrameService(
+                sample_seconds=settings.frame_sample_seconds,
+                max_frames=settings.max_frames,
+            )
+            frames = svc.extract_frames(path, out_dir)
+            if not frames:
+                raise Exception("No frames extracted from video.")
+            return {"frames": frames}
+        except Exception as e:
+            logfire.error(f"Frame extraction failed: {e}")
+            return {"errors": [str(e)], "frames": []}
+
+
+def visual_detect_node(state: VideoAuditState) -> Dict[str, Any]:
+    """Run YOLO detection on frames (video) or the uploaded image."""
+    frames = state.get("frames") or []
+    image_path = state.get("local_file_path") if state.get("media_type") == "image" else None
+
+    with logfire.span("node.visual_detect", num_frames=len(frames), image=image_path):
+        try:
+            svc = DetectionService(
+                model_path=settings.yolo_model_path,
+                confidence=settings.detection_confidence,
+            )
+            all_dets = []
+            if frames:
+                for f in frames:
+                    all_dets.extend(svc.detect(f["path"], timestamp=f.get("timestamp")))
+            elif image_path:
+                all_dets.extend(svc.detect(image_path, timestamp=None))
+            else:
+                logger.info("[VisualDetect] No frames or image — skipping")
+            logfire.info("Visual detection complete", total_detections=len(all_dets))
+            return {"detections": all_dets}
+        except Exception as e:
+            logfire.error(f"Visual detection failed: {e}")
+            return {"errors": [str(e)], "detections": []}
 
 # -----------------------------------------------------------
 # AUDITOR — routes to local mock or Azure RAG
@@ -403,14 +462,22 @@ def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
         logger.info(f"[Auditor] local_mock={USE_LOCAL_MOCK}")
         transcript = state.get("transcript") or ""
         ocr_text = state.get("ocr_text") or []
+        detections = state.get("detections") or []
 
-        if not transcript and not ocr_text:
-            logfire.warning("Auditor: no content")
+        errors = state.get("errors") or []
+        if not transcript and not ocr_text and not detections:
+            if errors:
+                logger.error(f"[Auditor] upstream errors: {errors}")
+                return {
+                    "final_status": "FAIL",
+                    "final_report": "Indexer error: " + " | ".join(errors),
+                }
             return {"final_status": "FAIL", "final_report": "No content to audit."}
+        
 
         # ---- LOCAL MOCK (Chroma + Groq) ----
         if USE_LOCAL_MOCK:
-            result = _local_audit(transcript, ocr_text)
+            result = _local_audit(transcript, ocr_text, detections)
             logfire.info(
                 "Auditor (local mock) complete",
                 status=result["final_status"],
