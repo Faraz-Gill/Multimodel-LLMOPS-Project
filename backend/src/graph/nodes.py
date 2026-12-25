@@ -455,54 +455,6 @@ def visual_detect_node(state: VideoAuditState) -> Dict[str, Any]:
             logfire.error(f"Visual detection failed: {e}")
             return {"errors": [str(e)], "detections": []}
 
-def youtube_download_node(state: VideoAuditState) -> Dict[str, Any]:
-    """Download a YouTube video locally so frame_extractor can process it."""
-    video_url = state.get("video_url")
-    video_id = state.get("video_id") or f"vid_{uuid.uuid4().hex[:8]}"
-
-    with logfire.span("node.youtube_download", video_url=video_url):
-        if not video_url:
-            return {"errors": ["No video_url provided to youtube_download_node"]}
-
-        if "youtube.com" not in video_url and "youtu.be" not in video_url:
-            return {"errors": [f"Not a YouTube URL: {video_url}"]}
-
-        try:
-            import yt_dlp
-            import tempfile
-
-            out_dir = tempfile.mkdtemp(prefix="yt_")
-            out_path = os.path.join(out_dir, f"{video_id}.mp4")
-
-            # cookies optional (host or docker)
-            cookiefile = None
-            for p in ("backend/data/cookies.txt", "/app/backend/data/cookies.txt"):
-                if os.path.exists(p):
-                    cookiefile = p
-                    break
-
-            yt_opts = {
-                "format": "best[ext=mp4]/best",
-                "outtmpl": out_path,
-                "quiet": True,
-                "no_warnings": False,
-                "extractor_args": {
-                    "youtube": {"player_client": ["ios", "tv", "mweb"]}
-                },
-            }
-            if cookiefile:
-                yt_opts["cookiefile"] = cookiefile
-
-            with yt_dlp.YoutubeDL(yt_opts) as ydl:
-                ydl.download([video_url])
-
-            logger.info(f"[YouTubeDownload] Saved to {out_path}")
-            logfire.info("YouTube download complete", path=out_path)
-            return {"local_file_path": out_path}
-        except Exception as e:
-            logfire.error(f"YouTube download failed: {e}")
-            return {"errors": [str(e)]}
-
 # -----------------------------------------------------------
 # AUDITOR — routes to local mock or Azure RAG
 # -----------------------------------------------------------
