@@ -4,6 +4,9 @@ FROM denoland/deno:bin-2.1.4 AS deno-binary
 # Stage 2: Main API image
 FROM python:3.13-slim
 
+# Install uv FIRST
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
 # System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
@@ -20,9 +23,6 @@ RUN uv pip install --system --index-url https://download.pytorch.org/whl/cpu \
 
 # Copy Deno binary
 COPY --from=deno-binary /deno /usr/local/bin/deno
-
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 # Set working directory
 WORKDIR /app
